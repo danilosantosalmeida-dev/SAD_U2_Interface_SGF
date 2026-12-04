@@ -1,0 +1,60 @@
+SAD - TRABALHO PRÁTICO DA U2 - INTERFACE DO SGF
+UCSAL 2026.2 - Prof. Eng. Me. Rafael Bispo - Entrega: 27/11/2026
+
+INTEGRANTES (dupla)
+- Danilo Santos Almeida
+- Douglas Vitório Rufino dos Santos
+
+ARQUIVOS
+- index.html, style.css, app.js ..... página (HTML/CSS/JS nativos, sem internet, sem instalação)
+- dados/BASE_COMUM_SAD.xlsx ......... planilha original da turma (base comum do laboratório KNN), preservada
+                                      sem alteração; contém as abas "base tratada" e "bruta"
+- dados/base_comum_tratada.csv ...... cópia CSV UTF-8 da aba "base tratada" (19 itens), apenas para a interface
+- dados/dados.js .................... o mesmo conteúdo do CSV como texto JS (o navegador bloqueia a leitura
+                                      direta de arquivos locais com file://)
+- evidencia_indicadores.png ......... captura da seção 02 (indicadores calculados a partir da base)
+- evidencia_valida.png / evidencia_erro.png ... capturas da página inteira na consulta válida e no erro tratado
+
+ORIGEM DE CADA RESULTADO
+- Todos os indicadores (média, mediana, desvio-padrão, CV, Pearson QTD x VLR_UNIT) e o KNN são calculados
+  pelo app.js, no navegador, a partir de dados/base_comum_tratada.csv (aba "base tratada" de BASE_COMUM_SAD.xlsx).
+- Conferência com a planilha (aba "base tratada", linhas 2 a 20):
+    =MÉDIA(E2:E20) -> R$ 561,62      =DESVPAD.A(E2:E20) -> R$ 837,19      =PEARSON(D2:D20;E2:E20) -> -0,3105
+- O KNN foi recalculado em JavaScript com os parâmetros do roteiro do laboratório: X = quantidade e
+  valor_unitario; y = CLASSE; partição test_size=0,30, random_state=42, stratify=y (13 treino / 6 teste);
+  StandardScaler ajustado só no treino; k = 3 (k = 5 para comparação); distância euclidiana.
+  A partição do notebook é informada no app.js pelos códigos dos 6 itens de teste.
+- Correspondência com o laboratório (mostrada na própria página): acurácia 4/6 = 66,7% com k=3 e com k=5,
+  mesmas matrizes de confusão; item-desafio (2; R$ 220) -> C (vizinhos C, C, B); exemplo (3; R$ 700) -> A
+  (vizinhos A, A, A), igual ao roteiro.
+
+COMO ABRIR
+1. Extraia o ZIP mantendo a pasta "dados" ao lado do index.html.
+2. Dê duplo clique em index.html (Edge, Chrome, Brave ou Firefox). Não precisa de internet.
+3. Se aparecer um aviso vermelho no topo dizendo que o app.js não carregou, o index.html foi aberto
+   sem os outros arquivos (por exemplo, direto de dentro do ZIP). Extraia o ZIP inteiro e abra de novo.
+4. Cada clique em Classificar mostra "Consulta nº X · horário" no cartão, que pisca em amarelo,
+   mesmo quando o resultado é igual ao anterior.
+
+SEQUÊNCIA DE TESTE
+1. Consulta válida: digite Quantidade = 2 e Valor unitário = 220 (ou clique em "Item-desafio"), k = 3,
+   e clique em Classificar. Aparece: classe prevista C, votos A:0 B:1 C:2, os 3 passos do KNN (padroniza,
+   mede a distância, os k mais próximos votam), a lista dos 13 itens de treino do mais parecido ao menos
+   parecido, com a marca "estes 3 votam", e a interpretação. (evidencia_valida.png)
+2. Caso inválido: deixe Quantidade vazio e digite "abc" em Valor unitário (ou clique em "Teste de erro").
+   Aparece em vermelho "Entrada inválida — consulta não executada", com o motivo de cada campo, os campos
+   destacados e nenhuma classe prevista. (evidencia_erro.png)
+3. Opcional: escolha um item da base no seletor para comparar a classe prevista com a classe real.
+   Trocar o k com uma consulta na tela refaz a classificação. Os blocos "+" (quadro de indicadores, ficha do modelo, matrizes) abrem com um clique.
+4. Opcional: em "Origem dos dados" > "Carregar CSV…", selecione dados/base_comum_tratada.csv para recalcular
+   tudo a partir do arquivo. CSV salvo pelo Excel em português (separador ";" e vírgula decimal) também é aceito.
+
+LIMITAÇÕES DO PROTÓTIPO
+- Base pequena (19 itens; teste com 6): a acurácia de 66,7% tem pouca precisão estatística.
+- A classe prevista pelo KNN não é uma nova curva ABC: não considera o valor total no orçamento completo
+  nem a criticidade técnica do serviço.
+- A coluna quantidade mistura unidades (UN, L, H); Pearson r = -0,31 indica relação linear fraca a
+  moderada e não comprova causa.
+- Valores fora da faixa da base (acima do máximo ou abaixo do mínimo) geram aviso, pois o KNN não extrapola bem.
+- As descrições aparecem com os caracteres trocados que já existem na planilha original (ex.: "INSPE€ÇO");
+  os textos não foram corrigidos para não alterar a base.

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SGF · Curva ABC · Consulta KNN</title>
+  <link rel="stylesheet" href="style.css?v=20261126-4">
+</head>
+<body>
+
+<header class="topo">
+  <div class="topo-marca">
+    <span class="sigla">SGF</span>
+    <div>
+      <h1>Curva ABC · Consulta KNN</h1>
+      <p>Apoio à decisão · SAD 2026.2 · UCSAL</p>
+    </div>
+  </div>
+  <nav class="topo-nav" aria-label="Seções">
+    <a href="#estatistica">Indicadores</a>
+    <a href="#knn">Consulta</a>
+    <a href="#validacao">Validação</a>
+    <a href="#interpretacao">Interpretação</a>
+  </nav>
+</header>
+
+<main>
+  <!-- Some assim que o app.js carrega. Se continuar visível, os arquivos não foram encontrados. -->
+  <div id="aviso-sem-js" style="background:#5c1a14;color:#fff;border:2px solid #ff6b5e;padding:14px 18px;margin-bottom:16px;font:15px/1.5 Segoe UI,Arial,sans-serif">
+    <b>A página não carregou o app.js, então os cálculos e o botão Classificar não funcionam.</b><br>
+    Extraia o ZIP inteiro (botão direito → Extrair tudo) e abra o <b>index.html</b> da pasta extraída, com a pasta <b>dados</b> ao lado. Abrir o arquivo direto de dentro do ZIP não funciona.
+  </div>
+
+  <!-- 1. IDENTIFICAÇÃO -->
+  <section id="identificacao" class="ident">
+    <div class="ident-item ident-largo">
+      <span class="rotulo">Dupla</span>
+      <span>Danilo Santos Almeida · Douglas Vitório Rufino dos Santos</span>
+    </div>
+    <div class="ident-item">
+      <span class="rotulo">Disciplina</span>
+      <span>SAD · Trabalho prático U2 · Prof. Eng. Me. Rafael Bispo</span>
+    </div>
+    <div class="ident-item">
+      <span class="rotulo">Entrega</span>
+      <span>27/11/2026</span>
+    </div>
+    <div class="ident-item">
+      <span class="rotulo">Base</span>
+      <span><b id="qtd-registros">—</b> <span id="dist-classes" class="apagado"></span></span>
+    </div>
+    <details class="ident-origem">
+      <summary>Origem dos dados</summary>
+      <div class="origem-corpo">
+        <p id="origem-dados">Carregando dados…</p>
+        <p class="apagado">Planilha de referência: <code>dados/BASE_COMUM_SAD.xlsx</code> (aba <em>base tratada</em>). A página lê <code>dados/base_comum_tratada.csv</code>, cópia sem alteração de valores. Como o navegador não lê arquivos locais sozinho, o mesmo texto está em <code>dados/dados.js</code>. Para provar a origem, carregue o CSV abaixo e tudo é recalculado (CSV do Excel com <code>;</code> também serve).</p>
+        <label class="bt-arquivo">Carregar CSV…<input type="file" id="arquivo-csv" accept=".csv,text/csv"></label>
+      </div>
+    </details>
+  </section>
+
+  <!-- 2. INDICADORES -->
+  <section id="estatistica" class="secao">
+    <header class="secao-cab">
+      <h2>Indicadores da base</h2>
+      <p>Valor unitário e quantidade dos <b class="n-reg">19</b> itens, calculados no navegador.</p>
+    </header>
+    <div class="kpis" id="cards-indicadores"></div>
+    <details class="quadro" id="quadro">
+      <summary>Quadro completo, com a fórmula equivalente no Excel</summary>
+      <div class="rolagem">
+        <table class="tabela" id="tabela-indicadores">
+          <thead><tr><th>Indicador</th><th>Variável</th><th>Unidade</th><th class="num">Valor</th><th>Excel (aba <em>base tratada</em>)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="rodape-nota">Desvio-padrão amostral (n − 1), igual a <code>DESVPAD.A</code>. A quantidade mistura UN, L e H, então não tem unidade física única. Correlação mede relação linear, não causa.</p>
+    </details>
+  </section>
+
+  <!-- 3. CONSULTA KNN -->
+  <section id="knn" class="secao">
+    <header class="secao-cab">
+      <h2>Consulta KNN</h2>
+      <p id="resumo-modelo">—</p>
+    </header>
+
+    <div class="consulta">
+      <form id="form-knn" class="cartao" novalidate>
+        <h3>Novo item</h3>
+        <div class="campos">
+          <div class="campo">
+            <label for="inp-qtd">Quantidade</label>
+            <input type="text" id="inp-qtd" inputmode="decimal" placeholder="2" autocomplete="off">
+          </div>
+          <div class="campo">
+            <label for="inp-vu">Valor unitário</label>
+            <div class="com-prefixo"><span>R$</span><input type="text" id="inp-vu" inputmode="decimal" placeholder="220,00" autocomplete="off"></div>
+          </div>
+        </div>
+        <div class="campo">
+          <span class="rotulo-campo">Vizinhos (k)</span>
+          <div class="segmentado" role="radiogroup" aria-label="Número de vizinhos">
+            <label><input type="radio" name="k" value="3" checked><span>k = 3 · laboratório</span></label>
+            <label><input type="radio" name="k" value="5"><span>k = 5 · comparação</span></label>
+          </div>
+        </div>
+        <div class="campo">
+          <label for="sel-item">Ou escolha um item da base</label>
+          <select id="sel-item"><option value="">— digitar valores —</option></select>
+        </div>
+        <div class="acoes">
+          <button type="submit" class="bt-principal">Classificar</button>
+          <button type="button" class="bt-sec" id="btn-limpar">Limpar</button>
+        </div>
+        <div class="atalhos">
+          <button type="button" data-q="2" data-v="220">Item-desafio · 2; R$ 220</button>
+          <button type="button" data-q="3" data-v="700">Exemplo · 3; R$ 700</button>
+          <button type="button" data-q="" data-v="abc">Teste de erro</button>
+        </div>
+      </form>
+
+      <div id="resultado" class="cartao resultado vazio" aria-live="polite">
+        <p class="vazio-txt">Informe quantidade e valor unitário e clique em <b>Classificar</b>.</p>
+      </div>
+    </div>
+
+    <div id="detalhe-knn" class="cartao detalhe" hidden>
+      <h3>Como o KNN chegou nessa classe</h3>
+      <ol class="passos" id="passos"></ol>
+      <div class="ranking-cab">
+        <h4>Itens da base, do mais parecido para o menos parecido</h4>
+        <span class="apagado">barra menor = mais parecido com o item consultado</span>
+      </div>
+      <div class="ranking" id="ranking"></div>
+    </div>
+
+    <details class="ficha-modelo">
+      <summary>Ficha do modelo</summary>
+      <dl id="descricao-modelo"></dl>
+    </details>
+  </section>
+
+  <!-- VALIDAÇÃO -->
+  <section id="validacao" class="secao">
+    <header class="secao-cab">
+      <h2>Correspondência com o laboratório</h2>
+      <p>Mesmo teste do notebook (6 registros), refeito aqui e comparado com o Python/scikit-learn.</p>
+    </header>
+    <div id="validacao-conteudo"></div>
+  </section>
+
+  <!-- 4. INTERPRETAÇÃO -->
+  <section id="interpretacao" class="secao">
+    <header class="secao-cab">
+      <h2>Interpretação</h2>
+    </header>
+    <div id="interpretacao-dinamica" class="leitura">Faça uma consulta para ver a leitura do resultado.</div>
+    <div class="limites">
+      <div><h4>Uso</h4><p>Perfil parecido com o de itens da classe prevista: serve como alerta de prioridade, não como decisão.</p></div>
+      <div><h4>Não é nova curva ABC</h4><p>A classe real depende do valor total do item no orçamento inteiro. O KNN olha só duas variáveis.</p></div>
+      <div><h4>Não mede criticidade</h4><p>Um item C em valor pode ser indispensável para a segurança da subestação.</p></div>
+      <div><h4>Base pequena</h4><p id="lim-base">—</p></div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="rodape">HTML, CSS e JavaScript nativos · funciona sem internet · Danilo &amp; Douglas · 2026</footer>
+
+<script src="dados/dados.js?v=20261126-4"></script>
+<script src="app.js?v=20261126-4"></script>
+</body>
+</html>
