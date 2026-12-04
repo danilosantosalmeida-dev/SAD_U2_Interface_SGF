@@ -1,22 +1,5 @@
-/* =====================================================================
-   Interface do SGF — SAD U2
-   Dupla: Danilo Santos Almeida e Douglas Vitório Rufino dos Santos
-
-   Tudo é calculado aqui, no navegador, a partir do texto CSV da base
-   (dados/base_comum_tratada.csv, embutido em dados/dados.js).
-   ===================================================================== */
 "use strict";
 
-/* ---------------------------------------------------------------------
-   PARÂMETROS DO EXPERIMENTO (iguais ao roteiro do laboratório KNN)
-   - X = quantidade + valor_unitario ; y = CLASSE
-   - train_test_split(test_size=0.30, random_state=42, stratify=y)
-   - StandardScaler ajustado SOMENTE no treino
-   - KNeighborsClassifier(n_neighbors=3), distância euclidiana
-   O JavaScript não tem o mesmo gerador aleatório do scikit-learn, por
-   isso a partição gerada pelo notebook (random_state=42) é informada
-   abaixo pelos códigos dos 6 registros de TESTE. Os outros 13 são treino.
-   --------------------------------------------------------------------- */
 const CODIGOS_TESTE = [
   "02-01-01-010 O H",
   "62-24-13-204 U H",
@@ -27,9 +10,6 @@ const CODIGOS_TESTE = [
 ];
 const CLASSES = ["A", "B", "C"];
 
-/* Resultado de referência: saída do código do Apêndice do roteiro
-   (Python/scikit-learn) executado sobre BASE_COMUM_SAD.xlsx.
-   Usado apenas para COMPARAR com o que o JavaScript recalcula. */
 const REFERENCIA_LAB = {
   3: { acertos: 4, total: 6, matriz: [[3, 0, 0], [1, 0, 1], [0, 0, 1]] },
   5: { acertos: 4, total: 6, matriz: [[2, 1, 0], [0, 1, 1], [0, 0, 1]] },
@@ -39,19 +19,16 @@ const REFERENCIA_LAB = {
   ]
 };
 
-let BASE = [];      // todos os registros válidos
-let TREINO = [];    // 13 registros
-let TESTE = [];     // 6 registros
-let SCALER = null;  // média e desvio-padrão do treino
+let BASE = [];
+let TREINO = [];
+let TESTE = [];
+let SCALER = null;
 let ORIGEM = "";
 
-/* =====================================================================
-   1. LEITURA DO CSV
-   ===================================================================== */
 function lerCSV(texto) {
   texto = texto.replace(/^﻿/, "");
   if (!texto.trim()) throw new Error("O arquivo está vazio.");
-  // O Excel em português exporta CSV com ";" como separador e vírgula decimal.
+
   const primeira = texto.slice(0, texto.search(/\r?\n|$/));
   const SEP = primeira.includes(";") && !primeira.includes(",") ? ";" : ",";
   const linhas = [];
@@ -83,9 +60,8 @@ function lerCSV(texto) {
   };
   const iCod = col("codigo"), iDesc = col("descricao"), iUn = col("unidade"),
         iQ = col("quantidade"), iV = col("valor_unitario"), iC = col("CLASSE");
-  const iP = cab.indexOf("parcela");  // opcional: sem a coluna (ou célula vazia), parcela = quantidade × valor
+  const iP = cab.indexOf("parcela");
 
-  // Célula vazia vira NaN (Number("") daria 0 e o registro entraria errado na base).
   const numero = s => {
     s = (s || "").trim();
     if (s === "") return NaN;
@@ -106,20 +82,17 @@ function lerCSV(texto) {
   return { registros, descartados };
 }
 
-/* =====================================================================
-   2. ESTATÍSTICA DESCRITIVA
-   ===================================================================== */
 const soma = a => a.reduce((s, x) => s + x, 0);
 const media = a => soma(a) / a.length;
 function mediana(a) {
   const s = [...a].sort((x, y) => x - y), m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
-function desvioAmostral(a) {               // = DESVPAD.A do Excel
+function desvioAmostral(a) {
   const m = media(a);
   return Math.sqrt(soma(a.map(x => (x - m) ** 2)) / (a.length - 1));
 }
-function desvioPopulacional(a) {           // = StandardScaler (ddof = 0)
+function desvioPopulacional(a) {
   const m = media(a);
   return Math.sqrt(soma(a.map(x => (x - m) ** 2)) / a.length);
 }
@@ -143,9 +116,6 @@ function forcaCorrelacao(r) {
   return `${forca}, ${sentido}`;
 }
 
-/* =====================================================================
-   3. KNN (StandardScaler + distância euclidiana + voto da maioria)
-   ===================================================================== */
 function ajustarScaler(regs) {
   const q = regs.map(r => r.q), v = regs.map(r => r.v);
   return { mq: media(q), sq: desvioPopulacional(q), mv: media(v), sv: desvioPopulacional(v) };
@@ -154,7 +124,7 @@ const padronizar = (q, v) => [(q - SCALER.mq) / SCALER.sq, (v - SCALER.mv) / SCA
 
 function knn(q, v, k) {
   const [zq, zv] = padronizar(q, v);
-  // todos os itens de treino, do mais perto ao mais longe (a tela mostra essa lista inteira)
+
   const ordenados = TREINO
     .map((r, ordem) => {
       const [rq, rv] = padronizar(r.q, r.v);
@@ -167,7 +137,7 @@ function knn(q, v, k) {
   vizinhos.forEach(n => votos[n.classe]++);
   const max = Math.max(...Object.values(votos));
   const empatadas = CLASSES.filter(c => votos[c] === max);
-  // Em empate, o scikit-learn escolhe a primeira classe em ordem alfabética.
+
   return { zq, zv, ordenados, vizinhos, votos, classe: empatadas[0], empate: empatadas.length > 1 ? empatadas : null };
 }
 
@@ -183,27 +153,21 @@ function avaliarTeste(k) {
   return { matriz, acertos, total: TESTE.length, linhas };
 }
 
-/* =====================================================================
-   4. VALIDAÇÃO DA ENTRADA
-   ===================================================================== */
 function converterNumero(bruto, nome) {
   const s = String(bruto).trim().replace(/^R\$\s*/i, "").replace(/\s/g, "");
   if (s === "") return { erro: `O campo <strong>${nome}</strong> está vazio. Informe um número.` };
   let normal, milhar = false;
-  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) { normal = s.replace(/\./g, "").replace(",", "."); milhar = true; }  // 1.234,56
-  else if (/^\d+([.,]\d+)?$/.test(s)) normal = s.replace(",", ".");                             // 1234,56 ou 1234.56
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) { normal = s.replace(/\./g, "").replace(",", "."); milhar = true; }
+  else if (/^\d+([.,]\d+)?$/.test(s)) normal = s.replace(",", ".");
   else if (/^-/.test(s) && Number.isFinite(Number(s.replace(",", "."))))
     return { erro: `O campo <strong>${nome}</strong> recebeu um número negativo ("${escapar(bruto)}"). Use um valor maior que zero.` };
   else return { erro: `O campo <strong>${nome}</strong> recebeu "${escapar(bruto)}", que não é um número válido. Use apenas dígitos, com vírgula para os decimais (ex.: 220,50).` };
   const n = Number(normal);
   if (n <= 0) return { erro: `O campo <strong>${nome}</strong> precisa ser maior que zero.` };
-  // "2.500" é lido como dois mil e quinhentos (padrão brasileiro); a tela avisa, para não passar despercebido
+
   return { valor: n, aviso: milhar && !s.includes(",") ? `${nome}: "${escapar(bruto)}" foi lido como ${n} (o ponto separa milhar). Se a intenção era um número decimal, use vírgula: ${escapar(s.replace(".", ","))}.` : "" };
 }
 
-/* =====================================================================
-   5. FORMATAÇÃO
-   ===================================================================== */
 const fmt = (x, d = 2) => x.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const reais = x => "R$ " + fmt(x);
 const pct = x => fmt(x * 100, 1) + "%";
@@ -213,18 +177,12 @@ function escapar(s) {
 const curta = (s, n = 70) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 const $ = id => document.getElementById(id);
 
+let ULTIMA = null;
+let N_CONSULTAS = 0;
 
-
-/* =====================================================================
-   6. MONTAGEM DA TELA
-   ===================================================================== */
-let ULTIMA = null;      // última consulta válida { q, v } (para refazer ao trocar k)
-let N_CONSULTAS = 0;   // conta as consultas, para cada clique mostrar um retorno visível
-
-// Retorno visual a cada clique: o cartão pisca e, se estiver fora da tela, rola até ele.
 function sinalizar(el) {
   el.classList.remove("piscar");
-  void el.offsetWidth;  // reinicia a animação mesmo quando o resultado é igual ao anterior
+  void el.offsetWidth;
   el.classList.add("piscar");
   const r = el.getBoundingClientRect();
   if (r.top < 70 || r.bottom > innerHeight) el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -264,12 +222,10 @@ function mostrarIdentificacao(descartados) {
     (descartados ? ` ${descartados} linha(s) sem quantidade, valor ou classe válidos foram ignoradas.` : "");
 }
 
-/* ---------- Indicadores ---------- */
 function nivelCV(cv) {
   return cv > 1 ? "dispersão muito alta" : cv > 0.5 ? "dispersão alta" : cv > 0.2 ? "dispersão moderada" : "dispersão baixa";
 }
 
-// Pontos dos valores unitários em escala linear de R$ 0 ao máximo da base.
 function faixaValores(v, o) {
   const W = 320, e = 4, d = 4, max = Math.max(...v);
   const x = val => e + val / max * (W - e - d);
@@ -282,7 +238,7 @@ function faixaValores(v, o) {
   v.forEach(val => { s += `<circle class="kf-pt" cx="${x(val)}" cy="23" r="4"><title>${reais(val)}</title></circle>`; });
   if (o.mediana !== undefined) {
     s += `<line class="kf-mediana" x1="${x(o.mediana)}" x2="${x(o.mediana)}" y1="8" y2="34"/>`;
-    // legenda no canto direito (os marcadores ficam muito próximos para rótulos diretos)
+
     s += `<line class="kf-media" x1="${W - 118}" x2="${W - 118}" y1="2" y2="12"/><text class="kf-rot kf-forte" x="${W - 113}" y="11">média</text>`;
     s += `<line class="kf-mediana" x1="${W - 70}" x2="${W - 70}" y1="2" y2="12"/><text class="kf-rot" x="${W - 65}" y="11">mediana</text>`;
   }
@@ -302,7 +258,7 @@ function reguaPearson(r) {
 
 function mostrarIndicadores() {
   const q = BASE.map(r => r.q), v = BASE.map(r => r.v);
-  const n = BASE.length, ult = n + 1;  // linhas 2..n+1 da aba "base tratada"
+  const n = BASE.length, ult = n + 1;
   const p = pearson(q, v);
   const ind = {
     mediaV: media(v), medV: mediana(v), dpV: desvioAmostral(v),
@@ -372,7 +328,6 @@ function preencherSelecao() {
   });
 }
 
-/* ---------- Validação com o laboratório ---------- */
 function mostrarValidacao() {
   const av = { 3: avaliarTeste(3), 5: avaliarTeste(5) };
   const igual = k => av[k].acertos === REFERENCIA_LAB[k].acertos && JSON.stringify(av[k].matriz) === JSON.stringify(REFERENCIA_LAB[k].matriz);
@@ -415,12 +370,9 @@ function mostrarValidacao() {
   $("lim-base").textContent = `${TREINO.length} itens de treino e ${TESTE.length} de teste: cada acerto vale ${pct(1 / a3.total)}, então a acurácia de ${pct(a3.acertos / a3.total)} é pouco precisa.`;
 }
 
-/* =====================================================================
-   7. CONSULTA
-   ===================================================================== */
 function consultar() {
   const res = $("resultado");
-  if (!SCALER) {  // a base não carregou: não há com o que comparar
+  if (!SCALER) {
     res.className = "cartao resultado erro";
     res.innerHTML = `<p class="erro-titulo">Base não carregada — consulta não executada</p><p class="apagado">Veja a mensagem em <b>Origem dos dados</b>, no topo da página.</p><p class="carimbo">${carimbo()}</p>`;
     sinalizar(res);
@@ -503,13 +455,10 @@ function interpretar(r, q, v, k) {
     `É uma evidência de apoio, não uma nova classificação ABC.`;
 }
 
-/* =====================================================================
-   8. EXPLICAÇÃO VISUAL: os passos do KNN e o ranking de distâncias
-   ===================================================================== */
 function mostrarRanking(r, q, v, k) {
-  const todos = r.ordenados;  // a mesma lista que o knn() usou para votar
+  const todos = r.ordenados;
   const maior = todos[todos.length - 1].dist || 1;
-  // 4 casas; quando duas distâncias seguidas ficam iguais na tela, marca com ≈
+
   const txt = todos.map(t => fmt(t.dist, 4));
   const quase = txt.map((s, i) => i > 0 && s === txt[i - 1]);
 
@@ -529,9 +478,6 @@ function mostrarRanking(r, q, v, k) {
     (quase.some(Boolean) ? `<p class="rk-nota">≈ distância igual à do item acima até a 4ª casa decimal. A ordem segue o valor exato, que difere nas casas seguintes.</p>` : "");
 }
 
-/* =====================================================================
-   9. EVENTOS
-   ===================================================================== */
 function preencher(q, v) {
   $("inp-qtd").value = q;
   $("inp-vu").value = v;
@@ -539,7 +485,7 @@ function preencher(q, v) {
 
 document.addEventListener("DOMContentLoaded", () => {
   $("aviso-sem-js").remove();
-  // Ligado antes de carregar a base: mesmo se ela falhar, o botão não recarrega a página e explica o problema.
+
   $("form-knn").addEventListener("submit", ev => { ev.preventDefault(); consultar(); });
   try {
     if (typeof window.BASE_CSV !== "string") throw new Error("O arquivo dados/dados.js não foi encontrado. Mantenha a pasta 'dados' ao lado do index.html.");
@@ -551,7 +497,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  // Trocar k com uma consulta válida na tela refaz a classificação.
   document.querySelectorAll('input[name="k"]').forEach(i => i.addEventListener("change", () => { if (ULTIMA) consultar(); }));
 
   $("sel-item").addEventListener("change", ev => {
@@ -596,7 +541,6 @@ document.addEventListener("DOMContentLoaded", () => {
     leitor.readAsText(f, "UTF-8");
   });
 
-  // Navegação do topo: destaca a seção visível.
   const links = [...document.querySelectorAll(".topo-nav a")];
   const marcar = () => {
     let atual = null;
@@ -609,7 +553,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("interpretacao-dinamica").className = "leitura sem";
 
-  // Abrir já com uma consulta: index.html?qtd=2&vu=220&k=3
   const p = new URLSearchParams(location.search);
   if (p.has("qtd") || p.has("vu")) {
     preencher(p.get("qtd") || "", p.get("vu") || "");
